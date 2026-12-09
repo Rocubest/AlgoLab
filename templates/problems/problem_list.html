@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+
+{% block title %}Задачи - GameSearch{% endblock %}
+
+{% block content %}
+<div class="search-section">
+    <h2>🧩 Задачи по олимпиадному программированию</h2>
+    <form method="get" class="search-form">
+        <input type="text" name="q" value="{{ search_query }}" placeholder="Поиск по названию, условию или теме..." class="search-input">
+        <select name="topic" class="form-input compiler-select">
+            <option value="">Все темы</option>
+            {% for code, label in topics %}
+            <option value="{{ code }}" {% if selected_topic == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <select name="difficulty" class="form-input compiler-select">
+            <option value="">Любая сложность</option>
+            {% for code, label in difficulties %}
+            <option value="{{ code }}" {% if selected_difficulty == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        {% if user.is_authenticated %}
+        <select name="status" class="form-input compiler-select">
+            <option value="">Все задачи</option>
+            <option value="solved" {% if selected_status == 'solved' %}selected{% endif %}>Решённые ✅</option>
+            <option value="unsolved" {% if selected_status == 'unsolved' %}selected{% endif %}>Нерешённые</option>
+        </select>
+        {% endif %}
+        <button type="submit" class="btn btn-primary">Найти</button>
+    </form>
+</div>
+
+<div class="game-section wheel-section">
+    <div class="wheel-header">
+        <div>
+            <h2>🎡 Колесо рандомных задач</h2>
+            <p class="compiler-subtitle">Крути колесо по текущим фильтрам и переходи к выпавшей задаче.</p>
+        </div>
+        <button type="button" id="spin-wheel-btn" class="btn btn-primary">Крутить колесо</button>
+    </div>
+
+    <div class="wheel-layout">
+        <div class="wheel-canvas-wrap">
+            <div class="wheel-pointer" aria-hidden="true">▼</div>
+            <canvas id="task-wheel-canvas" width="340" height="340"></canvas>
+        </div>
+
+        <div class="wheel-result-panel" id="wheel-result-panel">
+            <span class="game-genre">Результат</span>
+            <h3 id="wheel-winner-title">Нажмите «Крутить колесо»</h3>
+            <p id="wheel-winner-meta" class="game-description">Выбранная задача появится здесь.</p>
+            <div id="wheel-winner-actions" style="margin-top: 1rem; display: none;">
+                <a id="wheel-winner-link" href="#" class="btn btn-primary">Открыть задачу →</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="games-section">
+    <h3>Список задач ({{ problems|length }})</h3>
+
+    {% if problems %}
+    <div class="games-grid">
+        {% for p in problems %}
+        <a href="{% url 'problems:detail' p.slug %}" class="game-card">
+            <div class="game-info">
+                <h4 class="game-title">
+                    {{ p.title }}
+                    {% if p.id in solved_ids %}✅{% endif %}
+                </h4>
+                <span class="game-genre">{{ p.get_topic_display }} • {{ p.get_difficulty_display }}</span>
+                <p class="game-description">{{ p.statement|truncatewords:22 }}</p>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="no-games">
+        <p>Задачи по выбранным условиям не найдены.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const canvas = document.getElementById('task-wheel-canvas');
+    const spinBtn = document.getElementById('spin-wheel-btn');
+    const titleEl = document.getElementById('wheel-winner-title');
+    const metaEl = document.getElementById('wheel-winner-meta');
+    const actionsEl = document.getElementById('wheel-winner-actions');
+    const linkEl = document.getElementById('wheel-winner-link');
+
+    if (!canvas || !spinBtn) return;
+    const ctx = canvas.getContext('2d');
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const radius = Math.min(cx, cy) - 10;
+
+    const sectorColors = [
+        '#2563eb', '#0d9488', '#7c3aed', '#d97706',
+        '#db2777', '#0284c7', '#16a34a', '#4f46e5',
+        '#ea580c', '#0891b2', '#65a30d', '#9333ea'
+    ];
+
+    let tasks = [];
+    let currentAngle = 0;
+    let isSpinning = false;
+
+    function getFilterQuery() {
+        const form = document.querySelector('.search-form');
+        if (!form) return '';
+        const params = new URLSearchParams();
+        const topic = form.querySelector('[name="topic"]')?.value || '';
+        const difficulty = form.querySelector('[name="difficulty"]')?.value || '';
+        const status = form.querySelector('[name="status"]')?.value || '';
+        if (topic) params.set('topic', topic);
+        if (difficulty) params.set('difficulty', difficulty);
+        if (status) params.set('status', status);
+        const q = params.toString();
+        return q ? '?' + q : '';
+    }
+
+    async function loadTasks() {
+        const resp = await fetch("{% url 'problems:wheel_data' %}" + getFilterQuery());
+        if (!resp.ok) return;
+        const data = await resp.json();
+        tasks = data.problems || [];
+        drawWheel(currentAngle);
+    }
+
+    function drawWheel(angle) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (!tasks.length) {
+            ctx.fillStyle = '#64748b';
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '600 15px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('Нет задач по фильтру', cx, cy);
+            return;
+        }
+
+        const slice = (Math.PI * 2) / tasks.length;
+
+        for (let i = 0; i < tasks.length; i++) {
+            const start = angle + i * slice;
+            const end = start + slice;
+
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, radius, start, end);
+            ctx.closePath();
+            ctx.fillStyle = sectorColors[i % sectorColors.length];
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Подпись сектора
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(start + slice / 2);
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '600 12px Inter, sans-serif';
+            const label = tasks[i].title.length > 18
+                ? tasks[i].title.slice(0, 17) + '…'
+                : tasks[i].title;
+            ctx.fillText(label, radius - 14, 4);
+            ctx.restore();
+        }
+
+        // Центральный круг
+        ctx.beginPath();
+        ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    }
+
+    function getWinnerIndex(finalAngle) {
+        const slice = (Math.PI * 2) / tasks.length;
+        // Указатель сверху (угол -PI/2 в координатах canvas)
+        const pointerAngle = (-Math.PI / 2 - finalAngle) % (Math.PI * 2);
+        const normalized = (pointerAngle + Math.PI * 2) % (Math.PI * 2);
+        return Math.floor(normalized / slice) % tasks.length;
+    }
+
+    spinBtn.addEventListener('click', async function () {
+        if (isSpinning) return;
+        await loadTasks();
+        if (!tasks.length) {
+            titleEl.textContent = 'Задач не найдено';
+            metaEl.textContent = 'Измените фильтры и попробуйте снова.';
+            actionsEl.style.display = 'none';
+            return;
+        }
+
+        isSpinning = true;
+        spinBtn.disabled = true;
+        actionsEl.style.display = 'none';
+
+        const extraTurns = (5 + Math.random() * 4) * Math.PI * 2;
+        const targetAngle = currentAngle + extraTurns;
+        const duration = 3400;
+        const startTime = performance.now();
+        const startAngle = currentAngle;
+
+        function easeOutCubic(t) {
+            return 1 - Math.pow(1 - t, 3);
+        }
+
+        function step(now) {
+            const elapsed = now - startTime;
+            const progress = Math.min(elapsed / duration, 1);
+            currentAngle = startAngle + (targetAngle - startAngle) * easeOutCubic(progress);
+            drawWheel(currentAngle);
+
+            if (progress < 1) {
+                requestAnimationFrame(step);
+            } else {
+                const winner = tasks[getWinnerIndex(currentAngle)];
+                titleEl.textContent = winner.title + (winner.solved ? ' ✔ Решено' : '');
+                metaEl.textContent = `${winner.topic} • ${winner.difficulty}`;
+                linkEl.href = winner.url;
+                actionsEl.style.display = 'block';
+                isSpinning = false;
+                spinBtn.disabled = false;
+            }
+        }
+
+        requestAnimationFrame(step);
+    });
+
+    loadTasks();
+})();
+</script>
+{% endblock %}

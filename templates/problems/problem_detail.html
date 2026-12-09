@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}{{ problem.title }} - Задачи{% endblock %}
+
+{% block content %}
+<div class="game-detail">
+    <div class="back-button-container">
+        <a href="{% url 'problems:list' %}" class="btn btn-secondary">← К списку задач</a>
+    </div>
+
+    <div class="game-header">
+        <div class="game-header-info">
+            <h1>{{ problem.title }}{% if is_solved %} <span class="solved-tag">✔ Решено</span>{% endif %}</h1>
+            <div class="game-meta">
+                <span class="game-genre-badge">{{ problem.get_topic_display }}</span>
+                <span class="game-release-date">{{ problem.get_difficulty_display }}</span>
+                <span class="game-release-date">⏱ {{ problem.time_limit }} сек</span>
+                <span class="game-release-date">💾 {{ problem.memory_limit_kb }} КБ</span>
+                {% if is_solved %}
+                <span class="verdict-badge verdict-AC">Решено</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="game-section">
+        <h2>Условие</h2>
+        <p class="game-full-description">{{ problem.statement|linebreaksbr }}</p>
+
+        <h3 style="margin-top: 1.5rem;">Формат входных данных</h3>
+        <p class="game-full-description">{{ problem.input_format|linebreaksbr }}</p>
+
+        <h3 style="margin-top: 1.5rem;">Формат выходных данных</h3>
+        <p class="game-full-description">{{ problem.output_format|linebreaksbr }}</p>
+
+        {% if samples %}
+        <h3 style="margin-top: 1.5rem;">Примеры</h3>
+        {% for sample in samples %}
+        <div style="margin-top: 1rem;">
+            <strong>Вход #{{ sample.order }}:</strong>
+            <pre class="compiler-console">{{ sample.input_data }}</pre>
+            <strong>Выход #{{ sample.order }}:</strong>
+            <pre class="compiler-console">{{ sample.expected_output }}</pre>
+        </div>
+        {% endfor %}
+        {% endif %}
+
+        {% if problem.notes %}
+        <h3 style="margin-top: 1.5rem;">Примечания</h3>
+        <p class="game-full-description">{{ problem.notes|linebreaksbr }}</p>
+        {% endif %}
+    </div>
+
+    <div class="compiler-card" style="margin-bottom: 2rem;">
+        <h2>Отправить решение на проверку</h2>
+
+        {% if error_message %}
+        <pre class="compiler-console compiler-console-error">{{ error_message }}</pre>
+        {% endif %}
+
+        <form method="post" class="compiler-form">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="language-select">Язык</label>
+                <select id="language-select" name="language" class="form-input compiler-select">
+                    {% for key, lang in languages.items %}
+                    <option value="{{ key }}" {% if key == selected_lang %}selected{% endif %}>{{ lang.label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="code-editor">Код</label>
+                <textarea id="code-editor" name="code" rows="13" class="compiler-textarea compiler-code" placeholder="Введите ваше решение..." spellcheck="false">{{ source_code }}</textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Отправить на проверку</button>
+        </form>
+    </div>
+
+    <div class="game-section">
+        <h2>Последние попытки</h2>
+        {% if submissions %}
+        <div class="submissions-list">
+            {% for sub in submissions %}
+            <div class="submission-card">
+                <div class="submission-top">
+                    <div class="submission-main">
+                        <span class="verdict-badge verdict-{{ sub.verdict }}">{{ sub.get_verdict_display|default:sub.verdict }}</span>
+                        <span>Тесты: <strong>{{ sub.passed_tests }}/{{ sub.total_tests }}</strong></span>
+                        <span>Язык: <strong>{{ sub.language_key }}</strong></span>
+                        {% if sub.exec_time %}<span>⏱ {{ sub.exec_time }}s</span>{% endif %}
+                        {% if sub.memory_kb %}<span>💾 {{ sub.memory_kb }} KB</span>{% endif %}
+                    </div>
+                    <div class="submission-actions">
+                        <span class="comment-date">{{ sub.created_at|date:"d.m.Y H:i" }}</span>
+                        <a href="?load={{ sub.id }}#code-editor" class="btn btn-secondary btn-small">Загрузить в редактор</a>
+                    </div>
+                </div>
+                {% if sub.details %}
+                <p class="submission-details">{{ sub.details }}</p>
+                {% endif %}
+                <details class="submission-code-details">
+                    <summary>Показать код попытки</summary>
+                    <pre class="compiler-console" style="margin-top: 0.75rem; margin-bottom: 0;">{{ sub.source_code }}</pre>
+                </details>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        {% if user.is_authenticated %}
+        <p class="game-full-description">Попыток пока нет.</p>
+        {% else %}
+        <p class="game-full-description"><a href="{% url 'login' %}">Войдите</a>, чтобы сохранять и видеть свои попытки.</p>
+        {% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

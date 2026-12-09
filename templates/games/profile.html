@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Профиль - GameSearch{% endblock %}
+
+{% block content %}
+<div class="profile-container">
+    <div class="profile-card">
+        <h2>👤 Мой профиль</h2>
+
+        <div class="profile-info">
+            <div class="info-item">
+                <span class="info-label">Имя пользователя:</span>
+                <span class="info-value">{{ user.username }}</span>
+            </div>
+
+            {% if user.first_name %}
+            <div class="info-item">
+                <span class="info-label">Имя:</span>
+                <span class="info-value">{{ user.first_name }}</span>
+            </div>
+            {% endif %}
+
+            {% if user.last_name %}
+            <div class="info-item">
+                <span class="info-label">Фамилия:</span>
+                <span class="info-value">{{ user.last_name }}</span>
+            </div>
+            {% endif %}
+
+            <div class="info-item">
+                <span class="info-label">Email:</span>
+                <span class="info-value">{{ user.email|default:"Не указан" }}</span>
+            </div>
+
+            <div class="info-item">
+                <span class="info-label">Дата регистрации:</span>
+                <span class="info-value">{{ user.date_joined|date:"d.m.Y" }}</span>
+            </div>
+        </div>
+
+        <div class="profile-actions">
+            <a href="{% url 'profile_edit' %}" class="btn btn-primary">✏️ Редактировать профиль</a>
+            <a href="{% url 'home' %}" class="btn btn-secondary">← Назад на главную</a>
+        </div>
+    </div>
+</div>
+<div class="game-section">
+        <h2>🧩 Решённые задачи</h2>
+        <div class="info-list">
+            <div class="info-item">
+                <span>Всего решено:</span>
+                <strong>{{ solved_problems_count }} / {{ total_problems_count }}</strong>
+            </div>
+        </div>
+
+        {% if lang_stats %}
+        <h3 style="margin-top: 1.25rem;">Решено задач по языкам</h3>
+        <div class="info-list">
+            {% for item in lang_stats %}
+            <div class="info-item">
+                <span>{{ item.language_key }}</span>
+                <strong>{{ item.solved_count }}</strong>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+{% endblock %}

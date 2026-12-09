@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Редактирование комментария - GameSearch{% endblock %}
+
+{% block content %}
+<div class="edit-comment-container">
+    <h1>Редактирование комментария</h1>
+
+    <form method="post" class="comment-edit-form">
+        {% csrf_token %}
+        <div class="form-group">
+            <label for="id_text">{{ form.text.label }}</label>
+            {{ form.text }}
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Сохранить</button>
+            <a href="{% url 'game_detail' comment.game.pk %}" class="btn btn-secondary">Отмена</a>
+        </div>
+    </form>
+</div>
+{% endblock %}}

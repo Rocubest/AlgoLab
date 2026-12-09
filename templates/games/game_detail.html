@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% load game_extras %}
+
+{% block title %}{{ game.title }} - Теория{% endblock %}
+
+{% block content %}
+<div class="game-detail">
+    <!-- Кнопка назад -->
+    <div class="back-button-container">
+        <a href="{% url 'home' %}" class="btn btn-secondary">← Назад к конспектам</a>
+    </div>
+
+    <!-- Шапка конспекта -->
+    <div class="game-header">
+        {% if game.preview_image %}
+        <img src="{{ game.preview_image.url }}" alt="{{ game.title }}" class="game-detail-preview">
+        {% else %}
+        <div class="game-detail-preview-placeholder">📘</div>
+        {% endif %}
+
+        <div class="game-header-info">
+            <h1>{{ game.title }}</h1>
+            <div class="game-meta">
+                <span class="game-genre-badge">{{ game.get_genre_display }}</span>
+                <span class="game-release-date">📅 {{ game.release_date|date:"d.m.Y" }}</span>
+            </div>
+
+            <!-- Кнопка избранного -->
+            {% if user.is_authenticated %}
+            <div class="favorite-button-container">
+                {% if is_favorite %}
+                <a href="{% url 'remove_from_favorites' game.pk %}" class="btn btn-favorite active">
+                    ⭐ В избранном
+                </a>
+                {% else %}
+                <a href="{% url 'add_to_favorites' game.pk %}" class="btn btn-favorite">
+                    ☆ Добавить в избранное
+                </a>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Рейтинг -->
+    <div class="game-section rating-section">
+        <h2>⭐ Полезность конспекта</h2>
+        <div class="average-rating">
+            {% if avg_rating %}
+            <span class="rating-stars">
+                {% for i in "12345" %}
+                {% if forloop.counter <= avg_rating|floatformat:0|add:0 %} ⭐ {% else %} ☆ {% endif %} {% endfor %}
+            </span>
+            <span class="rating-text">{{ avg_rating|floatformat:1 }} ({{ total_ratings }} оценок)</span>
+            {% else %}
+            <span class="rating-text">Нет оценок. Оцените первым!</span>
+            {% endif %}
+        </div>
+
+        {% if user.is_authenticated %}
+        <div class="user-rating">
+            <h4>Ваша оценка:</h4>
+            <form method="post" action="{% url 'rate_game' game.pk %}" class="rating-form">
+                {% csrf_token %}
+                <div class="star-rating">
+                    {% for i in "54321" %}
+                    <input type="radio" name="score" value="{{ forloop.revcounter }}" id="star{{ forloop.revcounter }}"
+                        {% if user_rating == forloop.revcounter %} checked{% endif %}>
+                    <label for="star{{ forloop.revcounter }}">★</label>
+                    {% endfor %}
+                </div>
+                <button type="submit" class="btn btn-primary btn-small">Оценить</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Основной текст конспекта -->
+    <div class="game-section">
+        <h2>📖 Конспект</h2>
+        <p class="game-full-description">{{ game.description|linebreaksbr }}</p>
+    </div>
+
+    <!-- Сложность, идеи и шаблон -->
+    {% if game.system_requirements %}
+    <div class="game-section">
+        <h2>⚙️ Сложность и реализация</h2>
+        <div class="game-full-description">{{ game.system_requirements|linebreaksbr }}</div>
+    </div>
+    {% endif %}
+
+    <!-- Видеоразбор -->
+    {% if game.video_url %}
+    <div class="game-section">
+        <h2>🎬 Видеоразбор</h2>
+        <div class="video-embed">
+            <iframe src="{{ game.video_url|youtube_embed_url }}"
+                frameborder="0"
+                referrerpolicy="strict-origin-when-cross-origin"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen>
+            </iframe>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Схемы и иллюстрации -->
+    {% if screenshots %}
+    <div class="game-section">
+        <h2>📸 Схемы и примеры</h2>
+        <div class="screenshots-grid">
+            {% for screenshot in screenshots %}
+            <div class="screenshot-item">
+                <img src="{{ screenshot.image.url }}" alt="{{ screenshot.caption|default:'Иллюстрация' }}">
+                {% if screenshot.caption %}
+                <p class="screenshot-caption">{{ screenshot.caption }}</p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Обсуждение -->
+    <div class="game-section">
+        <h2>💬 Обсуждение ({{ comments.count }})</h2>
+
+        <!-- Форма добавления комментария -->
+        {% if user.is_authenticated %}
+        <div class="comment-form-container">
+            <h3>Оставить комментарий</h3>
+            <form method="post" action="{% url 'add_comment' game.pk %}" class="comment-form">
+                {% csrf_token %}
+                <textarea name="text" rows="4" placeholder="Задайте вопрос по теме или поделитесь идеей..." required
+                    maxlength="1000"></textarea>
+                <button type="submit" class="btn btn-primary">Отправить</button>
+            </form>
+        </div>
+        {% else %}
+        <p class="login-prompt">
+            <a href="{% url 'login' %}">Войдите</a>, чтобы оставить комментарий
+        </p>
+        {% endif %}
+
+        <!-- Список комментариев -->
+        <div class="comments-list">
+            {% for comment in comments %}
+            <div class="comment-item">
+                <div class="comment-header">
+                    <span class="comment-author">👤 {{ comment.user.username }}</span>
+                    <span class="comment-date">{{ comment.created_at|date:"d.m.Y H:i" }}</span>
+                    {% if comment.created_at|date:"U" != comment.updated_at|date:"U" %}
+                    <span class="comment-edited">(изменено)</span>
+                    {% endif %}
+                </div>
+                <div class="comment-text">{{ comment.text }}</div>
+
+                <div class="comment-footer">
+                    <!-- Лайки -->
+                    {% if user.is_authenticated %}
+                    <a href="{% url 'toggle_comment_like' comment.pk %}"
+                        class="comment-like-btn {% if comment.id in user_liked_comments %}liked{% endif %}">
+                        👍 <span>{{ comment.likes_count }}</span>
+                    </a>
+                    {% else %}
+                    <span class="comment-likes">👍 {{ comment.likes_count }}</span>
+                    {% endif %}
+
+                    <!-- Кнопки редактирования -->
+                    {% if user == comment.user %}
+                    <div class="comment-actions">
+                        <a href="{% url 'edit_comment' comment.pk %}"
+                            class="btn btn-small btn-secondary">Редактировать</a>
+                        <a href="{% url 'delete_comment' comment.pk %}" class="btn btn-small btn-danger"
+                            onclick="return confirm('Удалить комментарий?')">Удалить</a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <p class="no-comments">Пока нет комментариев. Задайте первый вопрос!</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

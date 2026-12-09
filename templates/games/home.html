@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Теория - GameSearch{% endblock %}
+
+{% block content %}
+<!-- Форма поиска по конспектам -->
+<div class="search-section">
+    <h2>📚 Теория по олимпиадному программированию</h2>
+    <form method="get" action="{% url 'home' %}" class="search-form">
+        <input type="text" name="search" placeholder="Поиск по теме, алгоритму или конспекту..."
+            value="{{ search_query }}" class="search-input">
+        <button type="submit" class="btn btn-primary">Искать</button>
+        {% if search_query %}
+        <a href="{% url 'home' %}" class="btn btn-secondary">Сбросить</a>
+        {% endif %}
+    </form>
+</div>
+
+<!-- Сетка тем / конспектов -->
+<div class="games-section">
+    {% if search_query %}
+    <h3>Результаты поиска: "{{ search_query }}"</h3>
+    {% else %}
+    <h3>Все конспекты и темы</h3>
+    {% endif %}
+
+    {% if games %}
+    <div class="games-grid">
+        {% for game in games %}
+        <a href="{% url 'game_detail' game.pk %}" class="game-card">
+            {% if game.preview_image %}
+            <img src="{{ game.preview_image.url }}" alt="{{ game.title }}" class="game-preview">
+            {% else %}
+            <div class="game-preview-placeholder">📘</div>
+            {% endif %}
+
+            <div class="game-info">
+                <h4 class="game-title">{{ game.title }}</h4>
+                <span class="game-genre">{{ game.get_genre_display }}</span>
+                <p class="game-description">{{ game.description|truncatewords:18 }}</p>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="no-games">
+        <p>😔 Конспекты не найдены</p>
+        {% if search_query %}
+        <p>Попробуй изменить поисковый запрос</p>
+        {% else %}
+        <p>Пока нет добавленных тем. Добавь их через <a href="/admin/">админ-панель</a>!</p>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

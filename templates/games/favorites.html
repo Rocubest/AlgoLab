@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block title %}Избранное - GameSearch{% endblock %}
+
+{% block content %}
+<div class="home-container">
+    <h1 class="page-title">⭐ Мои избранные игры</h1>
+    
+    {% if games %}
+    <div class="games-grid">
+        {% for game in games %}
+        <a href="{% url 'game_detail' game.pk %}" class="game-card">
+            {% if game.preview_image %}
+            <img src="{{ game.preview_image.url }}" alt="{{ game.title }}" class="game-preview">
+            {% else %}
+            <div class="game-preview-placeholder">🎮</div>
+            {% endif %}
+
+            <div class="game-info">
+                <h4 class="game-title">{{ game.title }}</h4>
+                <span class="game-genre">{{ game.get_genre_display }}</span>
+                <p class="game-description">{{ game.description|truncatewords:15 }}</p>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-favorites">
+        <p>😔 У вас пока нет избранных игр</p>
+        <a href="{% url 'home' %}" class="btn btn-primary">Найти игры</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}Онлайн-компилятор - AlgoLab{% endblock %}
+
+{% block content %}
+<div class="compiler-page">
+    <div class="compiler-card">
+        <div class="compiler-header">
+            <h2>💻 Онлайн-компилятор</h2>
+            <p class="compiler-subtitle">Напиши код, укажи входные данные при необходимости и запусти в песочнице</p>
+        </div>
+
+        <form id="compiler-form" method="post" action="{% url 'run_code' %}" class="compiler-form">
+            {% csrf_token %}
+
+            <div class="form-group">
+                <label for="language-select">Язык программирования</label>
+                <select id="language-select" name="language" class="form-input compiler-select">
+                    {% for key, lang in languages.items %}
+                    <option value="{{ key }}" data-template="{{ lang.template }}" {% if key == default_lang %}selected{% endif %}>
+                        {{ lang.label }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="code-editor">Код</label>
+                <textarea id="code-editor" name="code" rows="13" class="compiler-textarea compiler-code" spellcheck="false">{{ default_code }}</textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="stdin-input">Входные данные (stdin)</label>
+                <textarea id="stdin-input" name="stdin" rows="3" placeholder="Необязательно — каждая строка с новой строки" class="compiler-textarea compiler-stdin"></textarea>
+            </div>
+
+            <div class="compiler-actions">
+                <button type="submit" id="run-btn" class="btn btn-primary">▶ Запустить</button>
+            </div>
+        </form>
+
+        <div id="output-box" class="compiler-output" style="display: none;">
+            <div class="compiler-output-header">
+                <h3>Результат</h3>
+                <span id="status-text" class="compiler-status-badge"></span>
+            </div>
+            <pre id="stdout-pre" class="compiler-console"></pre>
+            <pre id="stderr-pre" class="compiler-console compiler-console-error" style="display: none;"></pre>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const form = document.getElementById('compiler-form');
+    const langSelect = document.getElementById('language-select');
+    const codeEditor = document.getElementById('code-editor');
+    const runBtn = document.getElementById('run-btn');
+    const outputBox = document.getElementById('output-box');
+    const statusText = document.getElementById('status-text');
+    const stdoutPre = document.getElementById('stdout-pre');
+    const stderrPre = document.getElementById('stderr-pre');
+
+    if (!form || !langSelect || !codeEditor || !runBtn) return;
+
+    const templates = {
+        {% for key, lang in languages.items %}
+        "{{ key }}": "{{ lang.template|escapejs }}",
+        {% endfor %}
+    };
+
+    let lastTemplate = templates[langSelect.value] || '';
+
+    langSelect.addEventListener('change', () => {
+        const selected = langSelect.options[langSelect.selectedIndex];
+        const tpl = templates[langSelect.value] ?? selected?.getAttribute('data-template') ?? '';
+        if (!codeEditor.value.trim() || codeEditor.value === lastTemplate) {
+            codeEditor.value = tpl;
+        }
+        lastTemplate = tpl;
+    });
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        runBtn.disabled = true;
+        runBtn.textContent = '⏳ Выполняется...';
+        stderrPre.style.display = 'none';
+
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+            });
+            const data = await response.json();
+            outputBox.style.display = 'block';
+
+            if (!response.ok || data.error) {
+                statusText.textContent = 'Ошибка';
+                stdoutPre.textContent = '';
+                stderrPre.textContent = data.error || 'Неизвестная ошибка';
+                stderrPre.style.display = 'block';
+                return;
+            }
+
+            const meta = [data.status, data.time ? `${data.time}s` : '', data.memory ? `${data.memory} KB` : '']
+                .filter(Boolean).join(' • ');
+            statusText.textContent = meta || 'Готово';
+            stdoutPre.textContent = data.stdout || '(пустой вывод)';
+
+            const errText = [data.compile_output, data.stderr].filter(Boolean).join('\n');
+            if (errText) {
+                stderrPre.textContent = errText;
+                stderrPre.style.display = 'block';
+            }
+        } catch (err) {
+            outputBox.style.display = 'block';
+            statusText.textContent = 'Ошибка сети';
+            stderrPre.textContent = String(err);
+            stderrPre.style.display = 'block';
+        } finally {
+            runBtn.disabled = false;
+            runBtn.textContent = '▶ Запустить';
+        }
+    });
+})();
+</script>
+{% endblock %}
