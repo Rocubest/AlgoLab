@@ -26,7 +26,11 @@ SECRET_KEY = 'django-insecure-4l-g8s6gnw))(y^%e1d1#a^$8pdl)vz@ulzbvy)$i*@0l-z&we
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+                'AlgoLab.pythonanywhere.com',
+                 'localhost',
+                 '127.0.0.1'
+                ]
 
 
 # Application definition
